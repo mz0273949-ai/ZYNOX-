@@ -2037,16 +2037,11 @@ async function fetchWikiImageForTopic(queryText, withGallery){
           if(withGallery){
             try{
               const more = await fetchWikiGallery(lang, p.title || q, p.pageimage);
-              let all = [{src: thumb, full: thumb}, ...more];
-              if(all.length < 20){
-                for(const term of [...new Set([p.title, q].filter(Boolean))]){
-                  const who = wikiNorm(p.title).split(' ').filter(w=>w.length > 2);
-                  try{ all = all.concat(await fetchCommonsPhotos(term, who)); }catch(e){}
-                  if(all.length >= 24) break;
-                }
-              }
-              const seen = new Set();
-              out.images = all.filter(x=>{ const k = x.src.replace(/\/\d+px-/, '/'); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, 24);
+              const words = wikiNorm(q).split(' ').filter(w=>w.length > 2);
+              // الصورة الرئيسية + صور المقال اللي اسم ملفها فيه اسم الموضوع بس
+              const related = more.filter(x=>{ let n = x.full || x.src; try{ n = decodeURIComponent(n); }catch(e){} n = wikiNorm(n.split('/').pop()); return words.length && words.every(w=>n.includes(w)); });
+              let all = [{src: thumb, full: thumb}, ...related];
+              out.images = all.filter(x=>{ const k = x.src.replace(/\/\d+px-/, '/'); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
             }catch(e){}
           }
           return out;
@@ -2118,8 +2113,6 @@ async function fetchTopicGallery(type, en, author){
       const arr = (w.images && w.images.length) ? w.images : [{src: w.image, full: w.sourceUrl}];
       arr.sourceUrl = w.sourceUrl; return arr;
     }));
-    jobs.push(fetchCommonsPhotos(en, null));
-    jobs.push(fetchOpenverseImages(en));
   }
   const settled = await Promise.allSettled(jobs);
   const lists = settled.map(x=>x.status === 'fulfilled' ? x.value : []);
